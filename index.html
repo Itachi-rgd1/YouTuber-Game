@@ -122,10 +122,10 @@
   </div>
   <div id="winBody"></div>
 <script>
-const s = document.createElement('script');
-s.src = atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvdGhyZWUuanMvciEyOC90aHJlZS5taW4uanM=');
-document.head.appendChild(s);
-s.onload = function() {
+let started = false;
+function initGame() {
+  if (started || typeof THREE === 'undefined') return;
+  started = true;
  
 const state = {
   money: 500, subs: 0, kedarSubs: 500, energy: 100,
