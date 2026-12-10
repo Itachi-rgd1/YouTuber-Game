@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>YouTuber Life Simulator 3D - Ultra City Edition</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #050811; color: #fff; }
+  #gameCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* Start Screen */
+  #startScreen { position: fixed; inset: 0; background: radial-gradient(circle at center, #1e1b4b 0%, #050811 100%); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  #startScreen h1 { font-size: 34px; color: #38bdf8; text-shadow: 0 0 20px rgba(56,189,248,0.6); margin-bottom: 10px; }
+  #startScreen p { color: #cbd5e1; font-size: 14px; max-width: 360px; margin-bottom: 28px; line-height: 1.5; }
+  #startBtn { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: none; padding: 16px 40px; font-size: 18px; font-weight: bold; border-radius: 30px; box-shadow: 0 0 25px rgba(239,68,68,0.7); cursor: pointer; }
+
+  /* Top HUD */
+  #hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; z-index: 10; }
+  .pill { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.45); padding: 6px 11px; border-radius: 18px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 5px; backdrop-filter: blur(6px); pointer-events: auto; }
+  .rival-pill { border-color: rgba(244, 63, 94, 0.75); color: #fda4af; }
+  .bar-wrap { width: 55px; height: 7px; background: #334155; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #22c55e; width: 100%; transition: width 0.3s; }
+  .btn-hud { background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 6px 10px; border-radius: 14px; font-size: 11px; font-weight: bold; cursor: pointer; pointer-events: auto; }
+
+  #missionBanner { position: absolute; top: 82px; left: 10px; background: rgba(15, 23, 42, 0.9); border-left: 4px solid #f59e0b; padding: 7px 14px; border-radius: 0 12px 12px 0; font-size: 12px; color: #fde68a; z-index: 10; pointer-events: none; }
+
+  /* Cutscene Bars & Dialogue */
+  .cutscene-bar { position: absolute; left: 0; width: 100%; height: 0; background: #000; z-index: 20; transition: height 0.4s; }
+  #topBar { top: 0; }
+  #bottomBar { bottom: 0; }
+  body.in-cutscene .cutscene-bar { height: 50px; }
+  body.in-cutscene #hud, body.in-cutscene #controls, body.in-cutscene #missionBanner { opacity: 0; pointer-events: none; }
+
+  #dialogueBox { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 500px; background: rgba(15, 23, 42, 0.96); border: 2px solid #38bdf8; border-radius: 16px; padding: 14px 18px; z-index: 30; display: none; box-shadow: 0 12px 30px rgba(0,0,0,0.85); }
+  #speakerRow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  #speakerName { color: #38bdf8; font-weight: bold; font-size: 14px; text-transform: uppercase; }
+  #dialogueText { font-size: 14px; line-height: 1.45; color: #f8fafc; min-height: 38px; }
+  #nextDialogueBtn { margin-top: 10px; background: #38bdf8; color: #0f172a; border: none; padding: 8px 20px; border-radius: 12px; font-weight: bold; float: right; cursor: pointer; }
+
+  /* Mobile Joystick & Controls */
+  #controls { position: absolute; bottom: 16px; left: 16px; right: 16px; height: 120px; pointer-events: none; z-index: 15; }
+  #joystickZone { position: absolute; left: 5px; bottom: 5px; width: 110px; height: 110px; background: rgba(255,255,255,0.12); border: 2px solid rgba(56,189,248,0.55); border-radius: 50%; pointer-events: auto; touch-action: none; }
+  #joystickKnob { position: absolute; left: 33px; top: 33px; width: 40px; height: 40px; background: radial-gradient(circle, #38bdf8, #0284c7); border-radius: 50%; box-shadow: 0 0 15px #38bdf8; }
+  
+  #actionButtons { position: absolute; right: 5px; bottom: 8px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
+  .act-btn { border: none; padding: 12px 18px; border-radius: 25px; font-size: 13px; font-weight: bold; color: #fff; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.6); display: flex; align-items: center; gap: 6px; }
+  #interactBtn { background: linear-gradient(135deg, #2563eb, #38bdf8); display: none; }
+  #recordBtn { background: linear-gradient(135deg, #dc2626, #ef4444); }
+
+  /* Car Driving Controls */
+  #carControls { position: absolute; bottom: 18px; right: 18px; display: none; gap: 10px; pointer-events: auto; z-index: 18; }
+  .pedal-btn { padding: 14px 18px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.3); font-weight: bold; font-size: 13px; color: #fff; cursor: pointer; }
+  #gasBtn { background: #16a34a; }
+  #brakeBtn { background: #dc2626; }
+  #exitCarBtn { background: #f59e0b; color: #000; }
+
+  #recOverlay { position: fixed; inset: 0; border: 6px solid #ef4444; pointer-events: none; z-index: 22; display: none; padding: 20px; }
+  #recBadge { background: #ef4444; color: white; padding: 5px 14px; border-radius: 6px; font-weight: bold; font-size: 13px; display: inline-block; }
+
+  /* Full Screen CreatorOS PC */
+  #pcScreen { position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #090d16 100%); z-index: 50; display: none; flex-direction: column; }
+  #pcTopBar { background: rgba(0,0,0,0.75); padding: 10px 18px; display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  #pcDesktop { flex: 1; padding: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 18px; align-content: start; overflow-y: auto; }
+  .pc-app { display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer; padding: 10px; border-radius: 14px; background: rgba(255,255,255,0.04); }
+  .pc-app:active { background: rgba(255,255,255,0.15); }
+  .app-icon { width: 56px; height: 56px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 6px 15px rgba(0,0,0,0.5); }
+  .app-label { font-size: 12px; text-align: center; font-weight: 600; color: #f1f5f9; }
+
+  #pcWindow { position: absolute; inset: 46px 14px 56px 14px; background: #1e293b; border: 1px solid #475569; border-radius: 14px; display: none; flex-direction: column; overflow: hidden; z-index: 55; }
+  #winHeader { background: #0f172a; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+  #winClose { background: #ef4444; color: white; border: none; width: 28px; height: 28px; border-radius: 50%; font-weight: bold; cursor: pointer; }
+  #winBody { flex: 1; padding: 16px; overflow-y: auto; font-size: 14px; }
+  .pc-card { background: #0f172a; padding: 14px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .pc-btn { background: #22c55e; color: #052e16; border: none; padding: 9px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+  .pc-btn:disabled { background: #475569; color: #94a3b8; }
+  #pcTaskbar { background: rgba(15, 23, 42, 0.98); padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #334155; }
+  #exitPcBtn { background: #ef4444; color: white; border: none; padding: 9px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>🎬 YouTuber Life 3D</h1>
+  <p>Ultra 3D City Edition • Best Friend <strong>Anuj</strong> • Rival <strong>Kedar</strong> • Parents' Villa • Supercar & CreatorOS PC</p>
+  <button id="startBtn">▶ PLAY 3D CITY EDITION</button>
+</div>
+
+<div id="topBar" class="cutscene-bar"></div>
+<div id="bottomBar" class="cutscene-bar"></div>
+<div id="recOverlay"><div id="recBadge">● REC LIVE</div></div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="pill">💰 ₹<span id="moneyVal">500</span></div>
+  <div class="pill">👥 You: <span id="subsVal">0</span></div>
+  <div class="pill rival-pill">🔥 Kedar: <span id="kedarSubsVal">500</span></div>
+  <div class="pill">⚡ <div class="bar-wrap"><div id="energyBar" class="bar-fill"></div></div></div>
+  <button class="btn-hud" id="camToggleBtn">🎥 3rd Person</button>
+  <button class="btn-hud" id="muteBtn">🔊 Voice ON</button>
+</div>
+
+<div id="missionBanner">🎯 Mission 1: Anuj ki baat suno aur pehla video record karo!</div>
+
+<div id="dialogueBox">
+  <div id="speakerRow">
+    <span id="speakerBadge">🟢</span>
+    <span id="speakerName">Anuj</span>
+  </div>
+  <div id="dialogueText"></div>
+  <button id="nextDialogueBtn">Next ▶</button>
+</div>
+
+<div id="controls">
+  <div id="joystickZone"><div id="joystickKnob"></div></div>
+  <div id="actionButtons">
+    <button class="act-btn" id="interactBtn">💬 Interact</button>
+    <button class="act-btn" id="recordBtn">🔴 Record Video</button>
+  </div>
+</div>
+
+<div id="carControls">
+  <button class="pedal-btn" id="exitCarBtn">🚪 Exit Car</button>
+  <button class="pedal-btn" id="brakeBtn">🛑 Brake</button>
+  <button class="pedal-btn" id="gasBtn">⚡ Gas</button>
+</div>
+
+<div id="pcScreen">
+  <div id="pcTopBar">
+    <span>🖥️ <strong>CreatorOS Ultra v4.0</strong></span>
+    <span>💰 ₹<span id="pcMoney">500</span> | 👥 You: <span id="pcSubs">0</span> vs Kedar: <span id="pcKedar">500</span></span>
+  </div>
+  <div id="pcDesktop">
+    <div class="pc-app" onclick="openApp('recorder')">
+      <div class="app-icon" style="background:#ef4444;">🔴</div>
+OBS Screen Rec
+
+
+🎬
+Video Editor
+
+
+▶️
+YT Studio
+
+
+📱
+Viral Shorts
+
+
+🛒
+Gear Shop
+
+
+🍕
+Food Delivery
+
+
+
+App✕
+
+
+
+CreatorOS 5G • Ready
+Stand Up / Exit PC
+
+const state = {
+money: 500, subs: 0, kedarSubs: 500, energy: 100,
+camLevel: 1, rawVideos: 0, isFirstPerson: false,
+inCutscene: false, nearTarget: null, voiceOn: true,
+kedarMet: false, kedarBeaten: false, inCar: false
+};
+// Audio & Voice Engine
+let audioCtx = null;
+function playBeep(freq = 440, dur = 0.08) {
+if (!state.voiceOn) return;
+if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+if (audioCtx.state === 'suspended') audioCtx.resume();
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.frequency.value = freq;
+gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+osc.connect(gain); gain.connect(audioCtx.destination);
+osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+function speakLine(who, text) {
+if (!state.voiceOn) return;
+playBeep(who === 'kedar' ? 220 : who === 'anuj' ? 380 : 480, 0.12);
+if ('speechSynthesis' in window) {
+window.speechSynthesis.cancel();
+const u = new SpeechSynthesisUtterance(text);
+u.lang = 'hi-IN';
+u.pitch = who === 'player' ? 1.15 : who === 'anuj' ? 0.98 : who === 'kedar' ? 0.72 : 1.0;
+u.rate = 1.02;
+window.speechSynthesis.speak(u);
+}
+}
+document.getElementById('muteBtn').onclick = () => {
+state.voiceOn = !state.voiceOn;
+document.getElementById('muteBtn').innerText = state.voiceOn ? "🔊 Voice ON" : "🔇 Muted";
+if (!state.voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+};
+// Three.js Setup
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x60a5fa);
+scene.fog = new THREE.FogExp2(0x60a5fa, 0.009);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.95));
+const sun = new THREE.DirectionalLight(0xfffbeb, 1.0);
+sun.position.set(35, 60, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 1024;
+sun.shadow.mapSize.height = 1024;
+scene.add(sun);
+// Procedural High-Res Textures
+function makeTexture(bg, lineColor, pattern = 'grid') {
+const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+const ctx = c.getContext('2d');
+ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+ctx.strokeStyle = lineColor; ctx.lineWidth = 3;
+if (pattern === 'wood') {
+for (let y = 0; y < 256; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
+} else if (pattern === 'brick') {
+for (let y = 0; y < 256; y += 32) {
+ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+for (let x = (y % 64 === 0 ? 0 : 32); x < 256; x += 64) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke(); }
+}
+} else if (pattern === 'road') {
+ctx.fillStyle = '#facc15'; ctx.fillRect(122, 0, 12, 256);
+}
+const tex = new THREE.CanvasTexture(c);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+return tex;
+}
+const woodTex = makeTexture('#854d0e', '#451a03', 'wood');
+const brickTex = makeTexture('#cbd5e1', '#94a3b8', 'brick');
+const villaTex = makeTexture('#fef3c7', '#d97706', 'brick');
+const roadTex = makeTexture('#1e293b', '#334155', 'road');
+// Collisions & Buildings
+const colliders = [];
+function addBox(x, y, z, w, h, d, matOrColor, solid = true) {
+const mat = typeof matOrColor === 'number' ? new THREE.MeshStandardMaterial({ color: matOrColor, roughness: 0.6 }) : matOrColor;
+const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+mesh.position.set(x, y, z);
+mesh.castShadow = true; mesh.receiveShadow = true;
+scene.add(mesh);
+if (solid) colliders.push({ minX: x - w/2 - 0.45, maxX: x + w/2 + 0.45, minZ: z - d/2 - 0.45, maxZ: z + d/2 + 0.45 });
+return mesh;
+}
+function hitsWall(nx, nz) {
+return colliders.some(c => nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ);
+}
+// Huge City Ground & Highway Network
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ color: 0x3f6212 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+// Main North-South Avenue & East-West Highway
+const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 220), new THREE.MeshStandardMaterial({ map: roadTex }));
+roadNS.rotation.x = -Math.PI / 2; roadNS.position.set(16, 0.03, 0); scene.add(roadNS);
+const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(220, 14), new THREE.MeshStandardMaterial({ map: roadTex }));
+roadEW.rotation.x = -Math.PI / 2; roadEW.position.set(0, 0.04, -26); scene.add(roadEW);
+// 1. PLAYER HOME STUDIO (x: -10 to 6, z: -8 to 8) with Sloped Roof & Glass Windows
+addBox(-2, 0.08, 0, 16, 0.16, 16, new THREE.MeshStandardMaterial({ map: woodTex }), false);
+addBox(-2, 2.2, -8, 16, 4.4, 0.5, new THREE.MeshStandardMaterial({ map: brickTex }));
+addBox(-10, 2.2, 0, 0.5, 4.4, 16, new THREE.MeshStandardMaterial({ map: brickTex }));
+addBox(-2, 2.2, 8, 16, 4.4, 0.5, new THREE.MeshStandardMaterial({ map: brickTex }));
+addBox(6, 2.2, -5, 0.5, 4.4, 6, new THREE.MeshStandardMaterial({ map: brickTex }));
+addBox(6, 2.2, 5, 0.5, 4.4, 6, new THREE.MeshStandardMaterial({ map: brickTex }));
+// High Roof (High enough so 3rd person camera never clips)
+const studioRoof = new THREE.Mesh(new THREE.ConeGeometry(12.5, 3.2, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+studioRoof.position.set(-2, 6.2, 0); studioRoof.rotation.y = Math.PI / 4; scene.add(studioRoof);
+// Studio Furniture
+addBox(-7, 0.8, -5, 3.2, 1.4, 1.5, 0x0f172a); // Gaming Desk
+addBox(-7, 2.0, -5.2, 1.9, 1.1, 0.12, 0x38bdf8, false); // RGB Monitor
+addBox(-3.5, 0.9, -4.5, 0.35, 1.8, 0.35, 0x111827); // Tripod
+addBox(-3.5, 1.9, -4.5, 0.55, 0.4, 0.65, 0xef4444, false); // DSLR Camera
+addBox(-7.2, 0.5, 4.5, 3.8, 0.9, 2.4, 0x2563eb); // Bed
+// 2. MOM & DAD'S DISTANT LUXURY VILLA (Across City Highway: x: 42, z: -48)
+addBox(42, 0.1, -48, 16, 0.2, 14, new THREE.MeshStandardMaterial({ map: woodTex }), false);
+addBox(42, 2.4, -55, 16, 4.8, 0.5, new THREE.MeshStandardMaterial({ map: villaTex }));
+addBox(50, 2.4, -48, 0.5, 4.8, 14, new THREE.MeshStandardMaterial({ map: villaTex }));
+addBox(34, 2.4, -48, 0.5, 4.8, 14, new THREE.MeshStandardMaterial({ map: villaTex }));
+const villaRoof = new THREE.Mesh(new THREE.ConeGeometry(12, 3.5, 4), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+villaRoof.position.set(42, 6.5, -48); villaRoof.rotation.y = Math.PI / 4; scene.add(villaRoof);
+// 3. CITY CAFE & SKYSCAPERS
+addBox(34, 0.1, 10, 14, 0.2, 12, 0x78350f, false);
+addBox(34, 2.2, 16, 14, 4.4, 0.5, 0xd97706);
+addBox(36, 0.95, 10, 1.5, 1.8, 6, 0xfbbf24);
+// Modern Glass Skyscrapers in City
+addBox(-24, 14, -48, 16, 28, 16, new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7, roughness: 0.2 }));
+addBox(38, 18, 36, 18, 36, 18, new THREE.MeshStandardMaterial({ color: 0x312e81, metalness: 0.7, roughness: 0.2 }));
+// City Trees
+function addTree(x, z) {
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+trunk.position.set(x, 1.5, z); scene.add(trunk);
+const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+leaves.position.set(x, 4.2, z); scene.add(leaves);
+}
+[[-12, 14], [6, 14], [26, -12], [26, 24], [52, -36], [-16, -16]].forEach(p => addTree(...p));
+// Realistic Smooth-Shaded 3D Characters
+function buildCharacter(shirtColor, pantsColor, skinColor = 0xf1c27d, hairColor = 0x1e1b18, shades = false) {
+const g = new THREE.Group();
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.95, 16), new THREE.MeshStandardMaterial({ color: shirtColor }));
+torso.position.y = 1.35; torso.castShadow = true; g.add(torso);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), new THREE.MeshStandardMaterial({ color: skinColor }));
+head.position.y = 2.12; head.castShadow = true; g.add(head);
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: hairColor }));
+hair.position.y = 2.16; g.add(hair);
+if (shades) {
+const s = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.12), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+s.position.set(0, 2.14, 0.24); g.add(s);
+} else {
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat); e1.position.set(-0.09, 2.14, 0.25);
+const e2 = e1.clone(); e2.position.x = 0.09; g.add(e1, e2);
+}
+const limbGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.82, 12);
+const armMat = new THREE.MeshStandardMaterial({ color: skinColor });
+const lArm = new THREE.Mesh(limbGeo, armMat); lArm.position.set(-0.46, 1.35, 0);
+const rArm = new THREE.Mesh(limbGeo, armMat); rArm.position.set(0.46, 1.35, 0);
+g.add(lArm, rArm);
+const legMat = new THREE.MeshStandardMaterial({ color: pantsColor });
+const lLeg = new THREE.Mesh(limbGeo, legMat); lLeg.position.set(-0.17, 0.44, 0);
+const rLeg = new THREE.Mesh(limbGeo, legMat); rLeg.position.set(0.17, 0.44, 0);
+g.add(lLeg, rLeg);
+g.userData = { lArm, rArm, lLeg, rLeg };
+return g;
+}
+const player = buildCharacter(0x2563eb, 0x0f172a);
+player.position.set(-1.5, 0, 0); scene.add(player);
+const anuj = buildCharacter(0x10b981, 0x1e293b);
+anuj.position.set(-4.0, 0, -1.5); anuj.lookAt(player.position); scene.add(anuj);
+const kedar = buildCharacter(0xe11d48, 0x09090b, 0xe0ac69, 0x18181b, true);
+kedar.position.set(11.0, 0, 0); kedar.lookAt(player.position); scene.add(kedar);
+const dad = buildCharacter(0xf59e0b, 0x334155, 0xe0ac69, 0x94a3b8);
+dad.position.set(40, 0, -48); scene.add(dad);
+const mom = buildCharacter(0xec4899, 0x831843);
+mom.position.set(43, 0, -48); scene.add(mom);
+// Drivable 3D Supercar
+const supercar = new THREE.Group();
+const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 4.6), new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.7, roughness: 0.2 }));
+carBody.position.y = 0.65; supercar.add(carBody);
+const carCabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 2.3), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 }));
+carCabin.position.set(0, 1.3, -0.2); supercar.add(carCabin);
+const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.4), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+spoiler.position.set(0, 1.25, -2.1); supercar.add(spoiler);
+const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16);
+const wheelMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+[[-1.15,0.42,1.4],[1.15,0.42,1.4],[-1.15,0.42,-1.4],[1.15,0.42,-1.4]].forEach(p => {
+const w = new THREE.Mesh(wheelGeo, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(...p); supercar.add(w);
+});
+supercar.position.set(13.5, 0, 8);
+scene.add(supercar);
+// Cutscenes & Dialogues
+let queue = [], qIdx = 0;
+function startCutscene(lines) {
+queue = lines; qIdx = 0; state.inCutscene = true;
+document.body.classList.add('in-cutscene');
+showLine();
+}
+function showLine() {
+const box = document.getElementById('dialogueBox');
+if (qIdx >= queue.length) {
+box.style.display = 'none'; state.inCutscene = false;
+document.body.classList.remove('in-cutscene');
+if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+return;
+}
+const item = queue[qIdx];
+box.style.display = 'block';
+document.getElementById('speakerBadge').innerText = item.icon;
+document.getElementById('speakerName').innerText = item.name;
+document.getElementById('dialogueText').innerText = item.text;
+speakLine(item.who, item.text);
+document.getElementById('nextDialogueBtn').onclick = () => { qIdx++; showLine(); };
+}
+function quickTalk(who, icon, name, text) {
+const box = document.getElementById('dialogueBox');
+box.style.display = 'block';
+document.getElementById('speakerBadge').innerText = icon;
+document.getElementById('speakerName').innerText = name;
+document.getElementById('dialogueText').innerText = text;
+speakLine(who, text);
+document.getElementById('nextDialogueBtn').onclick = () => { box.style.display = 'none'; };
+}
+document.getElementById('startBtn').onclick = () => {
+document.getElementById('startScreen').style.display = 'none';
+startCutscene([
+{ who: 'anuj', icon: '🟢', name: 'Anuj (Best Friend)', text: 'Bhai sun! Woh ghamandi Kedar poore shehar mein akad dikha raha hai ki uske 500 subscribers hain!' },
+{ who: 'player', icon: '🔵', name: 'You (Tum)', text: 'Tension mat le Anuj! Aaj se apna channel shuru. Pehle video record karte hain, phir supercar lekar Mom-Dad ke ghar bhi milne chalenge!' },
+{ who: 'anuj', icon: '🟢', name: 'Anuj (Best Friend)', text: 'Bilkul bhai! Neeche laal Record button dabao, phir PC desk par jaakar video edit aur upload karo!' }
+]);
+};
+// Touch Joystick & Camera Swipe
+let joyX = 0, joyY = 0, camYaw = 0, camPitch = 0.32;
+const joyZone = document.getElementById('joystickZone');
+const joyKnob = document.getElementById('joystickKnob');
+joyZone.addEventListener('touchmove', e => {
+e.preventDefault();
+const r = joyZone.getBoundingClientRect();
+const t = e.targetTouches[0];
+const dx = t.clientX - (r.left + r.width / 2);
+const dy = t.clientY - (r.top + r.height / 2);
+const dist = Math.min(35, Math.hypot(dx, dy));
+const ang = Math.atan2(dy, dx);
+joyKnob.style.transform = translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px);
+joyX = (Math.cos(ang) * dist) / 35;
+joyY = (Math.sin(ang) * dist) / 35;
+});
+joyZone.addEventListener('touchend', () => { joyKnob.style.transform = 'translate(0,0)'; joyX = 0; joyY = 0; });
+let lastX = null, lastY = null;
+canvas.addEventListener('touchstart', e => { lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; });
+canvas.addEventListener('touchmove', e => {
+if (lastX === null) return;
+camYaw -= (e.touches[0].clientX - lastX) * 0.008;
+camPitch = Math.max(0.1, Math.min(0.95, camPitch + (e.touches[0].clientY - lastY) * 0.006));
+lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+});
+canvas.addEventListener('touchend', () => { lastX = null; lastY = null; });
+document.getElementById('camToggleBtn').onclick = () => {
+state.isFirstPerson = !state.isFirstPerson;
+document.getElementById('camToggleBtn').innerText = state.isFirstPerson ? "👁️ 1st Person" : "🎥 3rd Person";
+};
+// Car Pedals
+let carGas = false, carBrake = false, carSpeed = 0;
+document.getElementById('gasBtn').ontouchstart = () => carGas = true;
+document.getElementById('gasBtn').ontouchend = () => carGas = false;
+document.getElementById('brakeBtn').ontouchstart = () => carBrake = true;
+document.getElementById('brakeBtn').ontouchend = () => carBrake = false;
+document.getElementById('exitCarBtn').onclick = () => {
+state.inCar = false; carSpeed = 0;
+player.visible = true;
+player.position.set(supercar.position.x - 2.2, 0, supercar.position.z);
+document.getElementById('carControls').style.display = 'none';
+document.getElementById('actionButtons').style.display = 'flex';
+};
+// Recording & Interact
+document.getElementById('recordBtn').onclick = () => {
+if (state.energy < 15) {
+quickTalk('player', '🔵', 'You', 'Energy low hai! Cafe jaao ya Mom-Dad ke ghar khana khao.');
+return;
+}
+state.energy -= 15; state.rawVideos++; updateHUD();
+document.getElementById('recOverlay').style.display = 'block';
+speakLine('player', 'Yo guys! Welcome back to my channel! Aaj hum Kedar ka record todne wale hain!');
+setTimeout(() => {
+document.getElementById('recOverlay').style.display = 'none';
+document.getElementById('missionBanner').innerText = "🎯 Mission 2: PC Desk par jaao aur video Edit & Upload karo!";
+quickTalk('player', '🔵', 'You', Video shoot ho gaya! (Raw Clips: ${state.rawVideos}). Ab PC par edit karke upload karta hoon!);
+}, 2200);
+};
+document.getElementById('interactBtn').onclick = () => {
+if (state.nearTarget === 'pc') {
+document.getElementById('pcScreen').style.display = 'flex'; updateHUD();
+} else if (state.nearTarget === 'anuj') {
+quickTalk('anuj', '🟢', 'Anuj', 'Bhai videos upload kar aur bahar khadi Supercar drive karke Mom-Dad ke villa bhi mil aana!');
+} else if (state.nearTarget === 'kedar') {
+quickTalk('kedar', '🔴', 'Kedar (Rival)', 'Haha! Apna sasta setup dekha hai? Mere 500 subscribers ko kabhi nahi hara paoge!');
+} else if (state.nearTarget === 'parents') {
+state.energy = 100; state.money += 100; updateHUD();
+quickTalk('anuj', '❤️', 'Mom & Dad', 'Jeete raho beta! Ghar ka khana khao aur yeh ₹100 pocket money rakho!');
+} else if (state.nearTarget === 'cafe') {
+if (state.money >= 50) { state.money -= 50; state.energy = 100; updateHUD(); quickTalk('player', '🔵', 'You', 'Coffee aur burger mast tha! Energy 100%!'); }
+else quickTalk('player', '🔵', 'You', 'Paise kam hain bhai!');
+} else if (state.nearTarget === 'car') {
+state.inCar = true; player.visible = false;
+document.getElementById('actionButtons').style.display = 'none';
+document.getElementById('carControls').style.display = 'flex';
+playBeep(160, 0.3);
+}
+};
+// CreatorOS PC Apps
+function openApp(app) {
+const win = document.getElementById('pcWindow');
+const title = document.getElementById('winTitle');
+const body = document.getElementById('winBody');
+win.style.display = 'flex';
+if (app === 'recorder') {
+title.innerText = "🔴 OBS Screen Recorder";
+body.innerHTML = <div class="pc-card"><div><strong>Record Gaming Video on PC</strong><br><small>Energy: -15% | Raw Clips: ${state.rawVideos}</small></div><button class="pc-btn" onclick="recordOnPC()">Start Recording 🔴</button></div>;
+} else if (app === 'editor' || app === 'studio') {
+title.innerText = app === 'editor' ? "🎬 Video Editor Pro" : "▶️ YouTube Studio";
+body.innerHTML = <div class="pc-card"><div><strong>Raw Videos Ready:</strong> ${state.rawVideos}<br><small>Camera Level: ${state.camLevel}</small></div><button class="pc-btn" ${state.rawVideos === 0 ? 'disabled' : ''} onclick="publishVideo()">Edit & Upload 🚀</button></div><div class="pc-card"><div><strong>Fan Comment:</strong> "Bhai Kedar ko hara do!"</div><button class="pc-btn" onclick="replyComment()">Heart & Reply ❤️</button></div>;
+} else if (app === 'shorts') {
+title.innerText = "📱 Viral Shorts Studio";
+body.innerHTML = <div class="pc-card"><div><strong>Upload 15s Viral Short</strong><br><small>+80 Subscribers Instant</small></div><button class="pc-btn" onclick="uploadShort()">Post Short ⚡</button></div>;
+} else if (app === 'shop') {
+title.innerText = "🛒 Gear Shop";
+const cost = state.camLevel * 200;
+body.innerHTML = <div class="pc-card"><div><strong>4K Cinema Camera (Lv.${state.camLevel + 1})</strong><br><small>2x Views & Revenue</small></div><button class="pc-btn" ${state.money < cost ? 'disabled' : ''} onclick="buyCam(${cost})">Buy ₹${cost}</button></div>;
+} else if (app === 'food') {
+title.innerText = "🍕 Food Delivery";
+body.innerHTML = <div class="pc-card"><div><strong>Deluxe Pizza Feast</strong><br><small>+50 Energy</small></div><button class="pc-btn" ${state.money < 60 ? 'disabled' : ''} onclick="orderFood()">Order ₹60</button></div>;
+}
+}
+function closeApp() { document.getElementById('pcWindow').style.display = 'none'; }
+function exitPC() { document.getElementById('pcScreen').style.display = 'none'; closeApp(); }
+window.recordOnPC = () => {
+if (state.energy < 15) return alert("Energy low!");
+state.energy -= 15; state.rawVideos++; updateHUD(); openApp('recorder');
+speakLine('player', 'Gaming video recorded on PC!');
+};
+window.publishVideo = () => {
+if (state.rawVideos <= 0) return;
+state.rawVideos--;
+const s = Math.floor((Math.random() * 140 + 120) * state.camLevel);
+const m = Math.floor((Math.random() * 120 + 90) * state.camLevel);
+state.subs += s; state.money += m; updateHUD(); openApp('studio');
+if (state.subs > state.kedarSubs && !state.kedarBeaten) {
+state.kedarBeaten = true; exitPC();
+document.getElementById('missionBanner')
